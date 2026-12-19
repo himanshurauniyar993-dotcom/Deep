@@ -1,1 +1,14 @@
-{ "base_url": "", "loop": false, "episodes": [] }
+{
+ "base_url": "https://huggingface.co/datasets/jpingovernmen/watch-party-files/resolve/main/",
+ "loop": false,
+ "episodes": [
+  {
+   "id": "ep01",
+   "title": "ep01",
+   "start": 1797698280000,
+   "duration": 1420.0436359999953,
+   "playlist": "ep01/index.m3u8",
+   "status": "ready"
+  }
+ ]
+}
