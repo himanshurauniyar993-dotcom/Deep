@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Deep Blue</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.17/hls.min.js"></script>
+<style>
+:root{--bg:#06122b;--fg:#e8f1ff;--ac:#3b82f6}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+#w{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+video{width:100%;max-height:80%;background:#000;display:none}
+#m{padding:0 16px;text-align:center;font-size:18px}
+button{background:var(--ac);color:#fff;border:0;border-radius:12px;padding:14px 28px;font-size:18px;display:none}
+</style></head><body>
+<div id="w"><video id="v0" playsinline></video><video id="v1" playsinline></video><div id="m">लोड हो रहा है...</div><button id="j">▶ जुड़िए</button></div>
+<script>
+const W='https://anifinixdeep.jtechcorp.workers.dev';
+let sch=null,off=0,joined=false,act=0;
+const S=[0,1].map(i=>({v:document.getElementById('v'+i),h:null,id:null}));
+const m=document.getElementById('m'),j=document.getElementById('j');
+const now=()=>Date.now()+off;
+const say=t=>{m.textContent=t};
+const fmt=ms=>{let s=Math.max(0,Math.round(ms/1000));const h=Math.floor(s/3600),mi=Math.floor(s%3600/60);return (h?h+' घंटे ':'')+mi+' मिनट '+(s%60)+' सेकंड'};
+async function load(){
+  try{const r=await fetch(W+'/schedule',{cache:'no-store'});if(!r.ok)throw 0;
+    sch=await r.json();if(sch.serverNow)off=sch.serverNow-Date.now();}
+  catch(e){sch=null}
+}
+function clear(s){
+  if(s.h){s.h.destroy();s.h=null}
+  s.v.removeAttribute('src');s.v.load();s.v.style.display='none';s.id=null;
+}
+function attach(s,e,pos,muted){
+  clear(s);s.id=e.id;s.v.muted=muted;
+  const url=sch.base_url+e.playlist;
+  const go=()=>{s.v.currentTime=pos;if(!muted&&joined)s.v.play().catch(()=>{})};
+  if(window.Hls&&Hls.isSupported()){
+    s.h=new Hls({maxBufferLength:muted?10:20,maxMaxBufferLength:30,backBufferLength:0,startPosition:pos});
+    s.h.loadSource(url);s.h.attachMedia(s.v);
+    s.h.on(Hls.Events.MANIFEST_PARSED,go);
+  }else{
+    s.v.src=url;s.v.addEventListener('loadedmetadata',go,{once:true});
+  }
+}
+function tick(){
+  if(!sch){S.forEach(clear);say('शेड्यूल लोड नहीं हुआ');j.style.display='none';return}
+  const n=now(),eps=(sch.episodes||[]).filter(e=>e.status==='ready').sort((a,b)=>a.start-b.start);
+  const e=eps.find(x=>n>=x.start&&n<x.start+x.duration*1000);
+  if(!e){
+    S.forEach(clear);j.style.display='none';
+    const nx=eps.find(x=>x.start>n);
+    say(nx?'अगला शो '+fmt(nx.start-n)+' में':'अभी कोई शो नहीं');return;
+  }
+  const pos=(n-e.start)/1000;
+  let a=S[act];
+  if(a.id!==e.id){
+    const o=S[1-act];
+    if(o.id===e.id){
+      clear(a);act=1-act;a=o;
+      a.v.muted=false;a.v.style.display='block';a.v.currentTime=pos;
+      if(joined)a.v.play().catch(()=>{});
+    }else{
+      attach(a,e,pos,false);a.v.style.display='block';
+    }
+  }else if(joined&&!a.v.seeking&&Math.abs(a.v.currentTime-pos)>3){
+    a.v.currentTime=pos;
+  }
+  const nx=eps.find(x=>x.start>n);
+  const o=S[1-act];
+  if(nx&&nx.start-n<=30000&&o.id!==nx.id)attach(o,nx,0,true);
+  say(joined?'लाइव: '+e.title:'शो चल रहा है');
+  j.style.display=joined?'none':'block';
+}
+j.onclick=()=>{joined=true;j.style.display='none';S[act].v.play().catch(()=>{})};
+S.forEach(s=>{
+  s.v.addEventListener('pause',()=>{if(joined&&S[act]===s&&!s.v.ended)s.v.play().catch(()=>{})});
+  s.v.addEventListener('contextmenu',e=>e.preventDefault());
+});
+load().then(tick);
+setInterval(load,10000);
+setInterval(tick,1000);
+</script></body></html>
