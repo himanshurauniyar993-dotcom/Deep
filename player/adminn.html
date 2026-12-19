@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Admin</title>
+<style>
+:root{--bg:#06122b;--fg:#e8f1ff;--ac:#3b82f6;--card:#0d2147}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif}
+input,button{width:100%;box-sizing:border-box;padding:12px;margin:6px 0;border-radius:10px;border:1px solid #27467f;background:var(--card);color:var(--fg);font-size:16px}
+button{background:var(--ac);border:0}
+.r{padding:12px;margin:6px 0;border-radius:10px;background:var(--card)}
+.r.on{outline:2px solid var(--ac)}
+#o{white-space:pre-wrap;margin-top:10px}
+</style></head><body>
+<h3>Admin</h3>
+<input id="gh" type="password" placeholder="GitHub टोकन">
+<input id="repo" placeholder="GitHub रेपो: यूज़रनेम/deepblue-stream">
+<input id="ds" placeholder="Hugging Face डेटासेट: यूज़रनेम/watch-party-files">
+<button id="ls">सूची लाइए</button>
+<div id="l"></div>
+<input id="st" type="datetime-local">
+<button id="sv">चुने हुए को शेड्यूल में लगाइए</button>
+<div id="o"></div>
+<script>
+const $=id=>document.getElementById(id);
+const log=t=>{$('o').textContent=t};
+['gh','repo','ds'].forEach(k=>{$(k).value=localStorage.getItem(k)||'';$(k).onchange=()=>localStorage.setItem(k,$(k).value.trim())});
+let items=[],picked=[];
+async function dur(ds,id){
+  const b=`https://huggingface.co/datasets/${ds}/resolve/main/${id}/index.m3u8`;
+  let t=await (await fetch(b)).text();
+  if(t.includes('#EXT-X-STREAM-INF')){
+    const L=t.split('\n'),i=L.findIndex(l=>l.startsWith('#EXT-X-STREAM-INF'));
+    const rel=L.slice(i+1).find(l=>l.trim()&&!l.startsWith('#')).trim();
+    t=await (await fetch(new URL(rel,b).href)).text();
+  }
+  return [...t.matchAll(/#EXTINF:([\d.]+)/g)].reduce((a,m)=>a+parseFloat(m[1]),0);
+}
+function draw(){
+  $('l').innerHTML='';
+  items.forEach(it=>{
+    const n=picked.indexOf(it.id),d=document.createElement('div');
+    d.className='r'+(n>=0?' on':'');
+    d.textContent=(n>=0?'#'+(n+1)+' ':'')+it.id+' — '+Math.round(it.d/60)+' मिनट';
+    d.onclick=()=>{n>=0?picked.splice(n,1):picked.push(it.id);draw()};
+    $('l').appendChild(d);
+  });
+}
+$('ls').onclick=async()=>{
+  const ds=$('ds').value.trim();log('देख रहा हूँ...');
+  try{
+    const r=await fetch(`https://huggingface.co/api/datasets/${ds}/tree/main`);
+    const f=(await r.json()).filter(x=>x.type==='directory').map(x=>x.path);
+    items=[];
+    for(const id of f){try{items.push({id,d:await dur(ds,id)})}catch(e){}}
+    picked=[];draw();log(items.length+' वीडियो मिले। जिस क्रम में चलाने हैं उसी क्रम में दबाइए।');
+  }catch(e){log('सूची नहीं मिली: डेटासेट का नाम जाँचिए')}
+};
+$('sv').onclick=async()=>{
+  const gh=$('gh').value.trim(),repo=$('repo').value.trim(),ds=$('ds').value.trim(),st=new Date($('st').value).getTime();
+  if(!picked.length||!st||!gh||!repo){log('वीडियो चुनिए, समय और टोकन भरिए');return}
+  let t=st;
+  const eps=picked.map(id=>{
+    const it=items.find(x=>x.id===id);
+    const e={id,title:id,start:t,duration:it.d,playlist:id+'/index.m3u8',status:'ready'};
+    t+=Math.round(it.d*1000);return e;
+  });
+  const body={base_url:`https://huggingface.co/datasets/${ds}/resolve/main/`,loop:false,episodes:eps};
+  const api=`https://api.github.com/repos/${repo}/contents/data/schedule.json`;
+  const H={Authorization:'Bearer '+gh,Accept:'application/vnd.github+json'};
+  try{
+    const g=await fetch(api,{headers:H});
+    const sha=g.ok?(await g.json()).sha:undefined;
+    const p=await fetch(api,{method:'PUT',headers:H,body:JSON.stringify({
+      message:'schedule',sha,
+      content:btoa(unescape(encodeURIComponent(JSON.stringify(body,null,1))))})});
+    log(p.ok?'सेव हो गया ✔ शुरू: '+new Date(st).toLocaleString():'सेव नहीं हुआ ('+p.status+')');
+  }catch(e){log('नेटवर्क एरर')}
+};
+</script></body></html>
