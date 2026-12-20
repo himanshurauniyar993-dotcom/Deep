@@ -5,9 +5,25 @@
   {
    "id": "ep01",
    "title": "ep01",
-   "start": 1797745380000,
+   "start": 1797751620000,
    "duration": 1420.0436359999953,
    "playlist": "ep01/index.m3u8",
+   "status": "ready"
+  },
+  {
+   "id": "ep02",
+   "title": "ep02",
+   "start": 1797753040044,
+   "duration": 61.09436599999997,
+   "playlist": "ep02/index.m3u8",
+   "status": "ready"
+  },
+  {
+   "id": "ep04",
+   "title": "ep04",
+   "start": 1797753101138,
+   "duration": 805.76,
+   "playlist": "ep04/index.m3u8",
    "status": "ready"
   }
  ]
