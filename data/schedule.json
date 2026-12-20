@@ -3,9 +3,17 @@
  "loop": false,
  "episodes": [
   {
+   "id": "test",
+   "title": "test",
+   "start": 1797740580000,
+   "duration": 20,
+   "playlist": "test/index.m3u8",
+   "status": "ready"
+  },
+  {
    "id": "ep01",
    "title": "ep01",
-   "start": 1797739260000,
+   "start": 1797740600000,
    "duration": 1420.0436359999953,
    "playlist": "ep01/index.m3u8",
    "status": "ready"
